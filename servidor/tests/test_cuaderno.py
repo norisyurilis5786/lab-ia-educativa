@@ -43,3 +43,10 @@ def test_modelos_se_descargan_del_repo_si_no_estan_subidos():
     assert "git" in cargar and "clone" in cargar
     assert "lab-ia-educativa" in cargar  # no hay que subir los 4 archivos a mano
     assert "os.path.exists" in cargar  # si ya están en /content, no se vuelve a clonar
+
+
+def test_ejecutar_todo_no_cierra_el_tunel():
+    # "Ejecutar todo" corre la última celda: si ahí hay ngrok.kill() activo, apaga el servidor recién encendido.
+    ultima = fuentes(construir_cuaderno(APP))[-1]
+    activas = [l for l in ultima.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    assert activas == []
