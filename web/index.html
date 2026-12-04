@@ -553,18 +553,20 @@ $("form-adapt").addEventListener("submit", async (ev) => {
 });
 
 // ---------- 8. Cómo aprendo (SBC + Gemini) ----------
-// Texto con **negritas** y listas -> nodos del DOM (nunca HTML del servidor).
-function conNegritas(destino, linea) {
-  linea.split("**").forEach((trozo, i) => {
-    if (!trozo) return;
-    if (i % 2) {
-      const fuerte = document.createElement("strong");
-      fuerte.textContent = trozo;
-      destino.append(fuerte);
-    } else {
+// Texto con **negritas**, *cursivas* y listas -> nodos del DOM (nunca HTML del servidor).
+function conFormato(destino, linea) {
+  for (const trozo of linea.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/)) {
+    if (!trozo) continue;
+    const negrita = trozo.startsWith("**") && trozo.length > 4;
+    const cursiva = !negrita && trozo.startsWith("*") && trozo.endsWith("*") && trozo.length > 2;
+    if (!negrita && !cursiva) {
       destino.append(trozo);
+      continue;
     }
-  });
+    const nodo = document.createElement(negrita ? "strong" : "em");
+    nodo.textContent = trozo.slice(negrita ? 2 : 1, negrita ? -2 : -1);
+    destino.append(nodo);
+  }
 }
 
 function dibujarTexto(texto) {
@@ -573,7 +575,7 @@ function dibujarTexto(texto) {
   let lista = null;
   for (const cruda of texto.split("\n")) {
     const linea = cruda.trim();
-    if (!linea) { lista = null; continue; }
+    if (!linea) continue; // las líneas en blanco no cortan la lista: así la numeración sigue 1, 2, 3
     const m = linea.match(/^(\d+[.)]|[-*•])\s+(.*)$/);
     if (m) {
       const etiqueta = /^\d/.test(m[1]) ? "OL" : "UL";
@@ -582,12 +584,12 @@ function dibujarTexto(texto) {
         cont.append(lista);
       }
       const li = document.createElement("li");
-      conNegritas(li, m[2]);
+      conFormato(li, m[2]);
       lista.append(li);
     } else {
       lista = null;
       const p = document.createElement("p");
-      conNegritas(p, linea);
+      conFormato(p, linea);
       cont.append(p);
     }
   }
