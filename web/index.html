@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio de IA Educativa</title>
+
+<!-- Tema: se decide antes de pintar para evitar el parpadeo claro -> oscuro. -->
+<script>
+  (function () {
+    var guardado = null;
+    try { guardado = localStorage.getItem("tema"); } catch (e) {}
+    var oscuro = guardado ? guardado === "oscuro" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+  })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+
+<style>
+/* ---------- 1. Estilos: colores (claro / oscuro) ---------- */
+:root {
+  color-scheme: light;
+  --bg: #F4F6FA; --surface: #FFFFFF; --surface2: #E2E8F0; --surface3: #F8FAFC;
+  --border: #CBD5E1; --border-strong: #64748B;
+  --text: #111827; --text2: #334155; --muted: #475569;
+  --accent: #1D4ED8; --accent-text: #1D4ED8; --on-accent: #FFFFFF;
+  --bar-a: #1D4ED8; --bar-b: #B45309; --bar-c: #475569;
+  --ok: #15803D; --error: #B91C1C; --tab-off: #1E293B; --focus: #1D4ED8;
+}
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --bg: #0B1220; --surface: #111A2E; --surface2: #1E293B; --surface3: #0B1220;
+  --border: #334155; --border-strong: #7C8BA3;
+  --text: #F1F5F9; --text2: #CBD5E1; --muted: #A8B3C7;
+  --accent: #2563EB; --accent-text: #8DB3FF; --on-accent: #FFFFFF;
+  --bar-a: #60A5FA; --bar-b: #F59E0B; --bar-c: #94A3B8;
+  --ok: #4ADE80; --error: #FCA5A5; --tab-off: #CBD5E1; --focus: #93C5FD;
+}
+
+/* ---------- 2. Estilos: base ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; line-height: 1.5; }
+button, select, input { font-family: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+h1, h2, .titulo-resultado { font-family: "Space Grotesk", Inter, sans-serif; margin: 0; }
+
+.pagina { max-width: 1080px; margin: 0 auto; padding: 48px 24px 64px; display: flex; flex-direction: column; gap: 32px; }
+
+/* ---------- 3. Estilos: cabecera ---------- */
+.cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.cabecera-texto { display: flex; flex-direction: column; gap: 12px; flex: 1 1 520px; min-width: 0; }
+.kicker { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; font-weight: 700; }
+.descripcion { margin: 0; font-size: 18px; color: var(--text2); max-width: 620px; }
+.cabecera-lado { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.autor { margin: 0; font-size: 15px; color: var(--text2); }
+.autor strong { color: var(--text); font-weight: 600; }
+.fila { display: flex; align-items: center; gap: 12px; }
+
+.pastilla { margin: 0; display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+.punto { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); display: inline-block; }
+.pastilla[data-estado="ok"] .punto { background: var(--ok); }
+.pastilla[data-estado="error"] .punto { background: var(--error); }
+
+.btn-tema { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.icono-sol { display: none; }
+:root[data-tema="oscuro"] .icono-sol { display: block; }
+:root[data-tema="oscuro"] .icono-luna { display: none; }
+
+/* ---------- 4. Estilos: pestañas y tarjetas ---------- */
+.pestanas { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); }
+.pestana { min-height: 48px; padding: 0 20px; border: 0; border-radius: 10px 10px 0 0; background: transparent; color: var(--tab-off); font-size: 16px; font-weight: 600; cursor: pointer; }
+.pestana[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+.dos-columnas { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+.tarjeta { flex: 1 1 440px; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.tarjeta h2 { font-size: 24px; font-weight: 700; }
+.ayuda { margin: 0; font-size: 15px; color: var(--muted); }
+.nota { margin: 0; font-size: 13px; color: var(--muted); }
+.etiqueta { font-size: 14px; font-weight: 600; }
+
+.btn { min-height: 44px; padding: 0 20px; border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); }
+.btn-primario { border: 0; background: var(--accent); color: var(--on-accent); }
+.btn-acento { border-color: var(--accent-text); color: var(--accent-text); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.botones { display: flex; flex-wrap: wrap; gap: 12px; }
+
+input[type="file"] { width: 100%; font-size: 14px; color: var(--text2); border: 2px dashed var(--border-strong); border-radius: 12px; padding: 20px; background: var(--surface3); }
+input[type="file"]::file-selector-button { font: 600 14px Inter, system-ui, sans-serif; color: var(--on-accent); background: var(--accent); border: 0; border-radius: 8px; padding: 10px 16px; margin-right: 12px; cursor: pointer; }
+.o { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; }
+.o::before, .o::after { content: ""; height: 1px; background: var(--border); flex: 1; }
+
+.zona-vista { height: 200px; border-radius: 12px; background: var(--surface2); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--muted); font-size: 14px; gap: 10px; }
+.zona-vista img, .zona-vista video { width: 100%; height: 100%; object-fit: contain; }
+
+/* ---------- 5. Estilos: formulario y resultados ---------- */
+.rejilla-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+.campo { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+select { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
+
+.resultado { display: flex; flex-direction: column; gap: 16px; }
+.etiqueta-seccion { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.titulo-resultado { margin: 0; font-size: 40px; font-weight: 700; line-height: 1.1; }
+.confianza { font-family: Inter, sans-serif; font-size: 24px; font-weight: 500; color: var(--text2); }
+.rejilla-barras { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.barra { display: flex; flex-direction: column; gap: 6px; }
+.barra-texto { display: flex; justify-content: space-between; font-size: 14px; }
+.barra-texto strong { font-weight: 600; }
+.pista { height: 12px; border-radius: 6px; background: var(--surface2); overflow: hidden; }
+.relleno { height: 100%; border-radius: 6px; }
+.relleno.a { background: var(--bar-a); } .relleno.b { background: var(--bar-b); } .relleno.c { background: var(--bar-c); }
+.error { margin: 0; color: var(--error); font-size: 15px; font-weight: 500; }
+
+/* ---------- 6. Estilos: Cómo aprendo ---------- */
+.estilo-form { display: flex; flex-direction: column; gap: 24px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.opciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.opcion { display: flex; align-items: flex-start; gap: 10px; min-height: 48px; padding: 12px 14px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); font-size: 15px; cursor: pointer; flex: 1 1 180px; }
+.opcion input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips small { font-size: 13px; color: var(--muted); }
+.chip { font-size: 14px; font-weight: 600; border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 12px; background: var(--surface3); }
+.aviso { margin: 0; font-size: 14px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 12px 14px; background: var(--surface2); }
+.texto-reco { display: flex; flex-direction: column; gap: 14px; font-size: 16px; line-height: 1.55; }
+.texto-reco p { margin: 0; }
+.texto-reco ol, .texto-reco ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
+.sbc { border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; background: var(--surface3); }
+.sbc summary { cursor: pointer; font-size: 15px; font-weight: 600; min-height: 28px; }
+.sbc-cuerpo { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; font-size: 14px; }
+.sbc-cuerpo p { margin: 0; font-weight: 600; }
+.sbc-cuerpo ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text2); }
+.sbc-cuerpo pre { margin: 0; white-space: pre-wrap; font: 13px/1.5 ui-monospace, Consolas, monospace; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+
+.pie { font-size: 13px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 16px; }
+</style>
+</head>
+
+<body>
+<main class="pagina">
+
+  <header class="cabecera">
+    <div class="cabecera-texto">
+      <p class="kicker">Sistemas Inteligentes Aplicados a la Educación · Parcial 2</p>
+      <h1>Laboratorio de IA Educativa</h1>
+      <p class="descripcion">Dos modelos de aprendizaje automático entrenados, funcionando desde tu navegador. Sube una foto o completa el formulario y mira qué responde el modelo.</p>
+    </div>
+    <div class="cabecera-lado">
+      <p class="autor">Desarrollado por <strong>Noris Adames</strong></p>
+      <div class="fila">
+        <p id="estado-servidor" class="pastilla" role="status" data-estado="espera"><span class="punto" aria-hidden="true"></span><span id="estado-texto">Comprobando servidor…</span></p>
+        <button id="btn-tema" class="btn-tema" type="button" aria-pressed="false" aria-label="Modo oscuro" title="Modo oscuro">
+          <svg class="icono-luna" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="icono-sol" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="pestanas" aria-label="Modelos">
+    <button id="tab-perros" class="pestana" type="button" aria-pressed="true">Perros y gatos</button>
+    <button id="tab-adapt" class="pestana" type="button" aria-pressed="false">Adaptabilidad del estudiante</button>
+    <button id="tab-aprende" class="pestana" type="button" aria-pressed="false">Cómo aprendo</button>
+  </nav>
+
+  <!-- ---------- Modelo de perros y gatos ---------- -->
+  <section id="panel-perros" class="dos-columnas" aria-labelledby="t-perros">
+    <div class="tarjeta">
+      <div>
+        <h2 id="t-perros">¿Perro o gato?</h2>
+        <p class="ayuda">El modelo solo conoce perros y gatos: ante cualquier otra imagen elegirá uno de los dos.</p>
+      </div>
+      <div>
+        <label class="etiqueta" for="foto">Subir foto</label>
+        <input id="foto" type="file" accept="image/*">
+      </div>
+      <div class="o">o</div>
+      <div class="botones">
+        <button id="btn-camara" class="btn btn-acento" type="button">Activar cámara</button>
+        <button id="btn-foto-camara" class="btn btn-primario" type="button" disabled>Tomar foto y analizar</button>
+      </div>
+      <p class="nota">La cámara solo funciona desde tu computador o desde un sitio con https. Si el navegador no la permite, usa Subir foto.</p>
+    </div>
+
+    <div class="tarjeta">
+      <div class="zona-vista">
+        <video id="video" playsinline muted hidden></video>
+        <img id="vista" alt="Vista previa de la foto elegida" hidden>
+        <span id="vista-vacia">Vista previa de tu foto</span>
+      </div>
+      <canvas id="lienzo" hidden></canvas>
+      <div id="res-perros" class="resultado" aria-live="polite">
+        <p class="ayuda">Aquí aparecerá el resultado: perro o gato, con el porcentaje de confianza.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- Modelo de adaptabilidad ---------- -->
+  <section id="panel-adapt" aria-labelledby="t-adapt" hidden>
+    <div class="dos-columnas" style="flex-direction:column">
+      <form id="form-adapt" class="tarjeta">
+        <div>
+          <h2 id="t-adapt">Datos del estudiante</h2>
+          <p class="ayuda">Responde las 13 preguntas. El modelo estima qué tan bien se adapta el estudiante a las clases en línea.</p>
+        </div>
+        <!-- name = columna del modelo; value = categoría exacta del encoder; el texto es solo para la persona -->
+        <div class="rejilla-form">
+          <label class="campo">Género
+            <select name="Gender"><option value="Boy">Niño / hombre</option><option value="Girl">Niña / mujer</option></select></label>
+          <label class="campo">Rango de edad
+            <select name="Age"><option value="1-5">1 a 5 años</option><option value="6-10">6 a 10 años</option><option value="11-15">11 a 15 años</option><option value="16-20">16 a 20 años</option><option value="21-25">21 a 25 años</option><option value="26-30">26 a 30 años</option></select></label>
+          <label class="campo">Nivel educativo
+            <select name="Education Level"><option value="School">Escuela</option><option value="College">Colegio</option><option value="University">Universidad</option></select></label>
+          <label class="campo">Tipo de institución
+            <select name="Institution Type"><option value="Government">Pública</option><option value="Non Government">Privada</option></select></label>
+          <label class="campo">Estudia informática
+            <select name="IT Student"><option value="Yes">Sí</option><option value="No">No</option></select></label>
+          <label class="campo">Vive en la ciudad
+            <select name="Location"><option value="Yes">Sí</option><option value="No">No</option></select></label>
+          <label class="campo">Cortes de electricidad
+            <select name="Load-shedding"><option value="Low">Pocos</option><option value="High">Muchos</option></select></label>
+          <label class="campo">Situación económica
+            <select name="Financial Condition"><option value="Poor">Baja</option><option value="Mid">Media</option><option value="Rich">Alta</option></select></label>
+          <label class="campo">Tipo de internet
+            <select name="Internet Type"><option value="Wifi">Wi-Fi</option><option value="Mobile Data">Datos móviles</option></select></label>
+          <label class="campo">Tipo de red
+            <select name="Network Type"><option value="2G">2G</option><option value="3G">3G</option><option value="4G">4G</option></select></label>
+          <label class="campo">Horas de clase al día
+            <select name="Class Duration"><option value="0">Ninguna</option><option value="1-3">1 a 3 horas</option><option value="3-6">4 a 6 horas</option></select></label>
+          <label class="campo">Plataforma virtual (LMS) en la institución
+            <select name="Self Lms"><option value="Yes">Sí</option><option value="No">No</option></select></label>
+          <label class="campo">Dispositivo principal
+            <select name="Device"><option value="Computer">Computadora</option><option value="Mobile">Móvil</option><option value="Tab">Tableta</option></select></label>
+        </div>
+        <div class="botones">
+          <button class="btn btn-primario" type="submit" style="min-height:48px;font-size:16px;padding:0 24px">Evaluar adaptabilidad</button>
+        </div>
+      </form>
+
+      <div id="res-adapt" class="tarjeta resultado" aria-live="polite" hidden></div>
+    </div>
+  </section>
+
+  <!-- ---------- Cómo aprendo (SBC + Gemini) ---------- -->
+  <section id="panel-aprende" class="dos-columnas" aria-labelledby="t-aprende" style="align-items:flex-start" hidden>
+    <form id="form-aprende" class="tarjeta estilo-form">
+      <div>
+        <h2 id="t-aprende">¿Cómo te gusta aprender?</h2>
+        <p class="ayuda">Responde 5 preguntas cortas. Con tu estilo, tu nivel de adaptabilidad y tu edad, el sistema arma una recomendación personalizada.</p>
+      </div>
+      <div class="chips">
+        <small>Tomado de la pestaña anterior:</small>
+        <span id="chip-nivel" class="chip">Nivel: sin evaluar</span>
+        <span id="chip-edad" class="chip">Edad: 1 a 5 años</span>
+      </div>
+        <fieldset>
+          <legend>1. Cuando aprendo algo nuevo prefiero...</legend>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="q1" value="V" required>ver un video, un diagrama o un esquema</label>
+            <label class="opcion"><input type="radio" name="q1" value="A">escuchar una explicación o un podcast</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>2. Para recordar un tema...</legend>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="q2" value="V" required>hago dibujos o resúmenes con colores</label>
+            <label class="opcion"><input type="radio" name="q2" value="A">lo repito en voz alta o lo explico a alguien</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>3. En clase me concentro mejor cuando...</legend>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="q3" value="V" required>hay diapositivas e imágenes</label>
+            <label class="opcion"><input type="radio" name="q3" value="A">el profesor explica hablando y hay conversación</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>4. Para aprender una herramienta tecnológica nueva...</legend>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="q4" value="V" required>miro infografías o capturas de pantalla</label>
+            <label class="opcion"><input type="radio" name="q4" value="A">escucho un tutorial</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>5. Cuando algo no lo entiendo...</legend>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="q5" value="V" required>pido un dibujo o un ejemplo visual</label>
+            <label class="opcion"><input type="radio" name="q5" value="A">pido que me lo expliquen hablando</label>
+          </div>
+        </fieldset>
+      <div class="botones">
+        <button class="btn btn-primario" type="submit" style="min-height:48px;font-size:16px;padding:0 24px">Obtener recomendación</button>
+      </div>
+    </form>
+    <div id="res-aprende" class="tarjeta resultado" aria-live="polite">
+      <p class="ayuda">Aquí aparecerá tu estilo (visual o auditivo) y una recomendación para estudiar sistemas inteligentes aplicados a la educación.</p>
+    </div>
+  </section>
+
+  <footer class="pie">Universidad Tecnológica de Panamá · Facultad de Ingeniería de Sistemas Computacionales · Noris Adames</footer>
+</main>
+
+<script>
+// ---------- 1. Configuración ----------
+// Pega aquí el enlace de ngrok que imprime Colab. Sin "/" al final.
+const SERVIDOR = "https://REEMPLAZAR.ngrok-free.dev";
+const ENCABEZADO_NGROK = { "ngrok-skip-browser-warning": "1" };
+const NIVELES = { High: "Alta", Moderate: "Moderada", Low: "Baja" };
+const ORDEN_NIVELES = ["High", "Moderate", "Low"];
+
+// ---------- 2. Utilidades ----------
+const $ = (id) => document.getElementById(id);
+const pct = (n) => (n * 100).toFixed(1).replace(".", ",") + " %";
+
+// Llama al servidor y traduce cada tipo de fallo a un mensaje distinto.
+async function pedir(ruta, opciones) {
+  let respuesta;
+  try {
+    respuesta = await fetch(SERVIDOR + ruta, {
+      ...opciones,
+      headers: { ...ENCABEZADO_NGROK, ...(opciones.headers || {}) },
+    });
+  } catch {
+    throw new Error("No se pudo conectar con el servidor. Revisa que Colab siga ejecutándose y que el enlace en SERVIDOR sea el actual.");
+  }
+  let datos;
+  try {
+    datos = await respuesta.json();
+  } catch {
+    throw new Error("El servidor no devolvió datos válidos. Revisa que el enlace de ngrok sea el actual.");
+  }
+  if (respuesta.status === 404) {
+    throw new Error("El servidor no tiene la ruta " + ruta + ". En Colab: Entorno de ejecución → Reiniciar sesión y ejecuta todas las celdas en orden.");
+  }
+  if (!respuesta.ok) {
+    throw new Error(datos.error || "El servidor respondió con un error (HTTP " + respuesta.status + ").");
+  }
+  return datos;
+}
+
+function mostrarError(caja, mensaje) {
+  caja.hidden = false;
+  caja.replaceChildren();
+  const p = document.createElement("p");
+  p.className = "error";
+  p.textContent = mensaje;
+  caja.append(p);
+}
+
+function barra(nombre, prob, variante) {
+  const fila = document.createElement("div");
+  fila.className = "barra";
+  const etiqueta = document.createElement("div");
+  etiqueta.className = "barra-texto";
+  const n = document.createElement("span");
+  n.textContent = nombre;
+  const v = document.createElement("strong");
+  v.textContent = pct(prob);
+  etiqueta.append(n, v);
+  const pista = document.createElement("div");
+  pista.className = "pista";
+  const relleno = document.createElement("div");
+  relleno.className = "relleno " + variante;
+  relleno.style.width = prob * 100 + "%";
+  pista.append(relleno);
+  fila.append(etiqueta, pista);
+  return fila;
+}
+
+function tituloResultado(texto, detalle) {
+  const t = document.createElement("p");
+  t.className = "titulo-resultado";
+  t.textContent = texto;
+  if (detalle) {
+    const c = document.createElement("span");
+    c.className = "confianza";
+    c.textContent = " · " + detalle;
+    t.append(c);
+  }
+  return t;
+}
+
+function seccion(texto) {
+  const p = document.createElement("p");
+  p.className = "etiqueta-seccion";
+  p.textContent = texto;
+  return p;
+}
+
+// ---------- 3. Tema claro / oscuro ----------
+function aplicarTema(tema) {
+  document.documentElement.dataset.tema = tema;
+  $("btn-tema").setAttribute("aria-pressed", String(tema === "oscuro"));
+}
+$("btn-tema").addEventListener("click", () => {
+  const nuevo = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+  try { localStorage.setItem("tema", nuevo); } catch { /* modo privado: el tema solo dura esta visita */ }
+  aplicarTema(nuevo);
+});
+aplicarTema(document.documentElement.dataset.tema || "claro");
+
+// ---------- 4. Pestañas ----------
+let ultimoNivel = null; // High | Moderate | Low, o null si aún no evaluó adaptabilidad
+
+function actualizarChips() {
+  $("chip-nivel").textContent = "Nivel: " + (ultimoNivel ? NIVELES[ultimoNivel] : "sin evaluar");
+  const edad = $("form-adapt").elements["Age"];
+  $("chip-edad").textContent = "Edad: " + edad.options[edad.selectedIndex].text;
+}
+
+function mostrarPanel(nombre) {
+  for (const id of ["perros", "adapt", "aprende"]) {
+    $("panel-" + id).hidden = id !== nombre;
+    $("tab-" + id).setAttribute("aria-pressed", String(id === nombre));
+  }
+  apagarCamara(); // la cámara solo vive en la pestaña de perros y gatos
+  if (nombre === "aprende") actualizarChips();
+}
+$("tab-perros").addEventListener("click", () => mostrarPanel("perros"));
+$("tab-adapt").addEventListener("click", () => mostrarPanel("adapt"));
+$("tab-aprende").addEventListener("click", () => mostrarPanel("aprende"));
+
+// ---------- 5. Estado del servidor ----------
+async function revisarServidor() {
+  const pastilla = $("estado-servidor");
+  try {
+    await pedir("/", {});
+    pastilla.dataset.estado = "ok";
+    $("estado-texto").textContent = "Servidor activo";
+  } catch {
+    pastilla.dataset.estado = "error";
+    $("estado-texto").textContent = "Sin conexión con el servidor";
+  }
+}
+revisarServidor();
+
+// ---------- 6. Perros y gatos ----------
+let flujoCamara = null;
+let urlVista = null;
+
+function mostrarVista(blob) {
+  if (urlVista) URL.revokeObjectURL(urlVista);
+  urlVista = URL.createObjectURL(blob);
+  $("vista").src = urlVista;
+  $("vista").hidden = false;
+  $("video").hidden = true;
+  $("vista-vacia").hidden = true;
+}
+
+async function analizarFoto(blob) {
+  const caja = $("res-perros");
+  caja.replaceChildren(seccion("Analizando…"));
+  const form = new FormData();
+  form.append("imagen", blob, "foto.jpg");
+  try {
+    const d = await pedir("/api/perros-gatos", { method: "POST", body: form });
+    caja.replaceChildren(
+      seccion("Resultado"),
+      tituloResultado(d.etiqueta === "perro" ? "Perro" : "Gato", pct(d.confianza) + " de confianza"),
+      barra("Perro", d.prob_perro, "a"),
+      barra("Gato", d.prob_gato, "b"),
+    );
+  } catch (e) {
+    mostrarError(caja, e.message);
+  }
+}
+
+$("foto").addEventListener("change", (ev) => {
+  const archivo = ev.target.files[0];
+  if (!archivo) return;
+  apagarCamara();
+  mostrarVista(archivo);
+  analizarFoto(archivo);
+});
+
+function apagarCamara() {
+  if (flujoCamara) flujoCamara.getTracks().forEach((t) => t.stop());
+  flujoCamara = null;
+  $("video").srcObject = null;
+  $("video").hidden = true;
+  $("btn-foto-camara").disabled = true;
+  $("btn-camara").textContent = "Activar cámara";
+  if (urlVista) $("vista").hidden = false;
+  else $("vista-vacia").hidden = false;
+}
+
+$("btn-camara").addEventListener("click", async () => {
+  if (flujoCamara) return apagarCamara();
+  try {
+    flujoCamara = await navigator.mediaDevices.getUserMedia({ video: true });
+  } catch {
+    mostrarError($("res-perros"), "No se pudo abrir la cámara. Permite el acceso o usa Subir foto.");
+    return;
+  }
+  const v = $("video");
+  v.srcObject = flujoCamara;
+  v.play();
+  v.hidden = false;
+  $("vista").hidden = true;
+  $("vista-vacia").hidden = true;
+  $("btn-foto-camara").disabled = false;
+  $("btn-camara").textContent = "Apagar cámara";
+});
+
+$("btn-foto-camara").addEventListener("click", () => {
+  const v = $("video");
+  const lienzo = $("lienzo");
+  lienzo.width = v.videoWidth;
+  lienzo.height = v.videoHeight;
+  lienzo.getContext("2d").drawImage(v, 0, 0);
+  lienzo.toBlob((blob) => {
+    if (!blob) return mostrarError($("res-perros"), "No se pudo capturar la foto. Intenta de nuevo.");
+    apagarCamara();
+    mostrarVista(blob);
+    analizarFoto(blob);
+  }, "image/jpeg", 0.9);
+});
+
+// ---------- 7. Adaptabilidad ----------
+$("form-adapt").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const caja = $("res-adapt");
+  caja.hidden = false;
+  caja.replaceChildren(seccion("Evaluando…"));
+  const datos = {};
+  for (const s of $("form-adapt").querySelectorAll("select")) datos[s.name] = s.value;
+  try {
+    const d = await pedir("/api/adaptabilidad", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datos),
+    });
+    const rejilla = document.createElement("div");
+    rejilla.className = "rejilla-barras";
+    const porNivel = Object.fromEntries(d.probabilidades.map((p) => [p.nivel, p.prob]));
+    const variantes = { High: "a", Moderate: "b", Low: "c" };
+    for (const n of ORDEN_NIVELES) rejilla.append(barra(NIVELES[n], porNivel[n] ?? 0, variantes[n]));
+    ultimoNivel = d.nivel;
+    const continuar = document.createElement("button");
+    continuar.type = "button";
+    continuar.className = "btn btn-primario";
+    continuar.style.alignSelf = "flex-start";
+    continuar.textContent = "Continuar: ¿cómo aprendo mejor?";
+    continuar.addEventListener("click", () => mostrarPanel("aprende"));
+    caja.replaceChildren(seccion("Resultado"), tituloResultado("Adaptabilidad: " + NIVELES[d.nivel]), rejilla, continuar);
+  } catch (e) {
+    mostrarError(caja, e.message);
+  }
+});
+
+// ---------- 8. Cómo aprendo (SBC + Gemini) ----------
+// Texto con **negritas** y listas -> nodos del DOM (nunca HTML del servidor).
+function conNegritas(destino, linea) {
+  linea.split("**").forEach((trozo, i) => {
+    if (!trozo) return;
+    if (i % 2) {
+      const fuerte = document.createElement("strong");
+      fuerte.textContent = trozo;
+      destino.append(fuerte);
+    } else {
+      destino.append(trozo);
+    }
+  });
+}
+
+function dibujarTexto(texto) {
+  const cont = document.createElement("div");
+  cont.className = "texto-reco";
+  let lista = null;
+  for (const cruda of texto.split("\n")) {
+    const linea = cruda.trim();
+    if (!linea) { lista = null; continue; }
+    const m = linea.match(/^(\d+[.)]|[-*•])\s+(.*)$/);
+    if (m) {
+      const etiqueta = /^\d/.test(m[1]) ? "OL" : "UL";
+      if (!lista || lista.tagName !== etiqueta) {
+        lista = document.createElement(etiqueta.toLowerCase());
+        cont.append(lista);
+      }
+      const li = document.createElement("li");
+      conNegritas(li, m[2]);
+      lista.append(li);
+    } else {
+      lista = null;
+      const p = document.createElement("p");
+      conNegritas(p, linea);
+      cont.append(p);
+    }
+  }
+  return cont;
+}
+
+function lineaConteo(letras, estilo) {
+  const v = letras.filter((l) => l === "V").length;
+  const a = letras.length - v;
+  const n = (cant, uno, varios) => cant + " " + (cant === 1 ? uno : varios);
+  return "Estilo: " + n(a, "respuesta auditiva", "respuestas auditivas") + " y " + n(v, "visual", "visuales") + ", gana " + estilo + ".";
+}
+
+function detalleSBC(d, letras) {
+  const det = document.createElement("details");
+  det.className = "sbc";
+  const resumen = document.createElement("summary");
+  resumen.textContent = "Ver cómo decidió el sistema (SBC)";
+  const cuerpo = document.createElement("div");
+  cuerpo.className = "sbc-cuerpo";
+  const t1 = document.createElement("p");
+  t1.textContent = "Reglas que se cumplieron";
+  const ul = document.createElement("ul");
+  for (const txt of [lineaConteo(letras, d.estilo), ...d.consejos]) {
+    const li = document.createElement("li");
+    li.textContent = txt;
+    ul.append(li);
+  }
+  const t2 = document.createElement("p");
+  t2.textContent = "Prompt enviado a Gemini";
+  const pre = document.createElement("pre");
+  pre.textContent = d.prompt;
+  cuerpo.append(t1, ul, t2, pre);
+  det.append(resumen, cuerpo);
+  return det;
+}
+
+function mostrarRecomendacion(caja, d, letras) {
+  const partes = [seccion("Tu recomendación"), tituloResultado("Tu estilo: " + d.estilo)];
+  if (!d.gemini) {
+    const aviso = document.createElement("p");
+    aviso.className = "aviso";
+    aviso.setAttribute("role", "status");
+    aviso.textContent = "Gemini no respondió en este momento. Estos son los consejos del sistema basado en conocimiento.";
+    partes.push(aviso);
+  }
+  partes.push(dibujarTexto(d.recomendacion), detalleSBC(d, letras));
+  caja.replaceChildren(...partes);
+}
+
+$("form-aprende").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); // la validación nativa (required) ya exigió las 5 respuestas
+  const caja = $("res-aprende");
+  caja.replaceChildren(seccion("Preparando tu recomendación…"));
+  const letras = [...$("form-aprende").querySelectorAll("input[type=radio]:checked")].map((r) => r.value);
+  const edad = $("form-adapt").elements["Age"].value;
+  try {
+    const d = await pedir("/api/recomendacion", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ respuestas: letras, nivel: ultimoNivel, edad: edad }),
+    });
+    mostrarRecomendacion(caja, d, letras);
+  } catch (e) {
+    mostrarError(caja, e.message);
+  }
+});
+</script>
+</body>
+</html>
