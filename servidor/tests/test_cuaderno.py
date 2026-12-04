@@ -36,3 +36,10 @@ def test_clave_gemini_solo_por_secretos():
     texto = json.dumps(construir_cuaderno(APP))
     assert "userdata.get('GEMINI_API_KEY')" in texto
     assert "AIza" not in texto
+
+
+def test_modelos_se_descargan_del_repo_si_no_estan_subidos():
+    cargar = fuentes(construir_cuaderno(APP))[3]
+    assert "git" in cargar and "clone" in cargar
+    assert "lab-ia-educativa" in cargar  # no hay que subir los 4 archivos a mano
+    assert "os.path.exists" in cargar  # si ya están en /content, no se vuelve a clonar
