@@ -52,7 +52,8 @@ tunel = ngrok.connect(5000)
 print('Copia esta dirección en SERVIDOR de index.html (sin "/" al final):')
 print(tunel.public_url)'''
 
-APAGAR = "ngrok.kill()\nprint('Enlace público cerrado.')"
+# Comentada a propósito: "Ejecutar todo" corre esta celda y apagaría el servidor recién encendido.
+APAGAR = "# Para cerrar el enlace público: quita el # de la línea siguiente y ejecuta solo esta celda.\n# ngrok.kill()"
 
 
 def _celda(tipo, texto):
